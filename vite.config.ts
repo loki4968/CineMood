@@ -6,8 +6,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    host: true, // listen on 0.0.0.0 so 127.0.0.1 and localhost both work
-    strictPort: false, // try next port if 5173 is in use
+    host: true,
+    strictPort: false,
   },
   optimizeDeps: {
     exclude: ['lucide-react'],

@@ -1,8 +1,37 @@
-// Call TMDB directly from the browser using the API key in Vite env.
+// Use Vercel serverless proxy when VITE_USE_TMDB_PROXY=true (recommended for production).
+// Proxy avoids ERR_CONNECTION_TIMED_OUT and keeps the API key server-side.
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY as string | undefined;
+// Only use proxy in production (Vercel). In dev, call TMDB directly to avoid proxy timeouts.
+const USE_TMDB_PROXY = import.meta.env.PROD && import.meta.env.VITE_USE_TMDB_PROXY === 'true';
+
+const FETCH_TIMEOUT_MS = 12000;
+
+/** Fetch with timeout so we don't hang forever when TMDB is unreachable. */
+async function fetchWithTimeout(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(id);
+    return res;
+  } catch (e) {
+    clearTimeout(id);
+    throw e;
+  }
+}
+
+/** Build TMDB request URL: proxy (path as query) or direct. Proxy does not include api_key. */
+function tmdbUrl(path: string, params: URLSearchParams): string {
+  if (USE_TMDB_PROXY) {
+    const p = new URLSearchParams(params);
+    p.delete('api_key');
+    return `/api/tmdb?path=${encodeURIComponent(path)}&${p.toString()}`;
+  }
+  return `${TMDB_BASE_URL}/${path}?${params.toString()}`;
+}
 
 export interface TMDBMovie {
   id: number;
@@ -113,7 +142,7 @@ export async function discoverMovies(
   }
 
   try {
-    const response = await fetch(`${TMDB_BASE_URL}/discover/movie?${params}`);
+    const response = await fetchWithTimeout(tmdbUrl('discover/movie', params));
     if (!response.ok) {
       throw new Error(`TMDB API error: ${response.status}`);
     }
@@ -138,7 +167,7 @@ export async function searchMovies(query: string): Promise<TMDBMovie[]> {
   });
 
   try {
-    const response = await fetch(`${TMDB_BASE_URL}/search/movie?${params}`);
+    const response = await fetchWithTimeout(tmdbUrl('search/movie', params));
     if (!response.ok) {
       throw new Error(`TMDB API error: ${response.status}`);
     }
@@ -161,7 +190,7 @@ export async function getMovieDetails(movieId: number): Promise<TMDBMovieDetails
   });
 
   try {
-    const response = await fetch(`${TMDB_BASE_URL}/movie/${movieId}?${params}`);
+    const response = await fetchWithTimeout(tmdbUrl(`movie/${movieId}`, params));
     if (!response.ok) {
       throw new Error(`TMDB API error: ${response.status}`);
     }
@@ -183,7 +212,7 @@ export async function getSimilarMovies(movieId: number): Promise<TMDBMovie[]> {
   });
 
   try {
-    const response = await fetch(`${TMDB_BASE_URL}/movie/${movieId}/similar?${params}`);
+    const response = await fetchWithTimeout(tmdbUrl(`movie/${movieId}/similar`, params));
     if (!response.ok) {
       throw new Error(`TMDB API error: ${response.status}`);
     }
@@ -202,9 +231,8 @@ export async function getTrendingMovies(): Promise<TMDBMovie[]> {
   }
 
   try {
-    const response = await fetch(
-      `${TMDB_BASE_URL}/trending/movie/week?api_key=${TMDB_API_KEY}`
-    );
+    const params = new URLSearchParams({ api_key: TMDB_API_KEY! });
+    const response = await fetchWithTimeout(tmdbUrl('trending/movie/week', params));
     if (!response.ok) {
       throw new Error(`TMDB API error: ${response.status}`);
     }
@@ -229,7 +257,7 @@ export async function getTopRatedMovies(): Promise<TMDBMovie[]> {
   });
 
   try {
-    const response = await fetch(`${TMDB_BASE_URL}/discover/movie?${params}`);
+    const response = await fetchWithTimeout(tmdbUrl('discover/movie', params));
     if (!response.ok) {
       throw new Error(`TMDB API error: ${response.status}`);
     }
@@ -249,7 +277,7 @@ export async function getNowPlayingMovies(page: number = 1): Promise<TMDBMovie[]
   }
   const params = new URLSearchParams({ page: String(page), api_key: TMDB_API_KEY });
   try {
-    const response = await fetch(`${TMDB_BASE_URL}/movie/now_playing?${params}`);
+    const response = await fetchWithTimeout(tmdbUrl('movie/now_playing', params));
     if (!response.ok) throw new Error(`TMDB API error: ${response.status}`);
     const data = await response.json();
     return data.results || [];
@@ -267,7 +295,7 @@ export async function getUpcomingMovies(page: number = 1): Promise<TMDBMovie[]> 
   }
   const params = new URLSearchParams({ page: String(page), api_key: TMDB_API_KEY });
   try {
-    const response = await fetch(`${TMDB_BASE_URL}/movie/upcoming?${params}`);
+    const response = await fetchWithTimeout(tmdbUrl('movie/upcoming', params));
     if (!response.ok) throw new Error(`TMDB API error: ${response.status}`);
     const data = await response.json();
     return data.results || [];
@@ -287,7 +315,7 @@ export async function getMoviesByGenre(genreId: number, page: number = 1): Promi
     api_key: TMDB_API_KEY,
   });
   try {
-    const response = await fetch(`${TMDB_BASE_URL}/discover/movie?${params}`);
+    const response = await fetchWithTimeout(tmdbUrl('discover/movie', params));
     if (!response.ok) throw new Error(`TMDB API error: ${response.status}`);
     const data = await response.json();
     return data.results || [];
@@ -336,9 +364,8 @@ export async function getWatchProviders(
 
   if (!TMDB_API_KEY) return null;
   try {
-    const res = await fetch(
-      `${TMDB_BASE_URL}/movie/${movieId}/watch/providers?api_key=${TMDB_API_KEY}`
-    );
+    const params = new URLSearchParams({ api_key: TMDB_API_KEY });
+    const res = await fetchWithTimeout(tmdbUrl(`movie/${movieId}/watch/providers`, params));
     if (!res.ok) return null;
     const data = await res.json();
     const country = data.results?.[region] || data.results?.['IN'];
