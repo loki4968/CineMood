@@ -147,7 +147,7 @@ export async function discoverMovies(
       throw new Error(`TMDB API error: ${response.status}`);
     }
     const data = await response.json();
-    return data.results || [];
+    return (data.results || []).map(normalizeTMDBMovie);
   } catch (error) {
     console.error('Error fetching movies:', error);
     return [];
@@ -172,7 +172,7 @@ export async function searchMovies(query: string): Promise<TMDBMovie[]> {
       throw new Error(`TMDB API error: ${response.status}`);
     }
     const data = await response.json();
-    return data.results || [];
+    return (data.results || []).map(normalizeTMDBMovie);
   } catch (error) {
     console.error('Error searching movies:', error);
     return [];
@@ -194,7 +194,8 @@ export async function getMovieDetails(movieId: number): Promise<TMDBMovieDetails
     if (!response.ok) {
       throw new Error(`TMDB API error: ${response.status}`);
     }
-    return await response.json();
+    const json = await response.json();
+    return normalizeTMDBMovieDetails(json);
   } catch (error) {
     console.error('Error fetching movie details:', error);
     throw error;
@@ -217,7 +218,7 @@ export async function getSimilarMovies(movieId: number): Promise<TMDBMovie[]> {
       throw new Error(`TMDB API error: ${response.status}`);
     }
     const data = await response.json();
-    return data.results || [];
+    return (data.results || []).map(normalizeTMDBMovie);
   } catch (error) {
     console.error('Error fetching similar movies:', error);
     return [];
@@ -237,7 +238,7 @@ export async function getTrendingMovies(): Promise<TMDBMovie[]> {
       throw new Error(`TMDB API error: ${response.status}`);
     }
     const data = await response.json();
-    return data.results || [];
+    return (data.results || []).map(normalizeTMDBMovie);
   } catch (error) {
     console.error('Error fetching trending movies:', error);
     return [];
@@ -262,7 +263,7 @@ export async function getTopRatedMovies(): Promise<TMDBMovie[]> {
       throw new Error(`TMDB API error: ${response.status}`);
     }
     const data = await response.json();
-    return data.results || [];
+    return (data.results || []).map(normalizeTMDBMovie);
   } catch (error) {
     console.error('Error fetching top rated movies:', error);
     return [];
@@ -280,7 +281,7 @@ export async function getNowPlayingMovies(page: number = 1): Promise<TMDBMovie[]
     const response = await fetchWithTimeout(tmdbUrl('movie/now_playing', params));
     if (!response.ok) throw new Error(`TMDB API error: ${response.status}`);
     const data = await response.json();
-    return data.results || [];
+    return (data.results || []).map(normalizeTMDBMovie);
   } catch (error) {
     console.error('Error fetching now playing:', error);
     return [];
@@ -298,7 +299,7 @@ export async function getUpcomingMovies(page: number = 1): Promise<TMDBMovie[]> 
     const response = await fetchWithTimeout(tmdbUrl('movie/upcoming', params));
     if (!response.ok) throw new Error(`TMDB API error: ${response.status}`);
     const data = await response.json();
-    return data.results || [];
+    return (data.results || []).map(normalizeTMDBMovie);
   } catch (error) {
     console.error('Error fetching upcoming:', error);
     return [];
@@ -318,11 +319,70 @@ export async function getMoviesByGenre(genreId: number, page: number = 1): Promi
     const response = await fetchWithTimeout(tmdbUrl('discover/movie', params));
     if (!response.ok) throw new Error(`TMDB API error: ${response.status}`);
     const data = await response.json();
-    return data.results || [];
+    return (data.results || []).map(normalizeTMDBMovie);
   } catch (error) {
     console.error('Error fetching by genre:', error);
     return [];
   }
+}
+
+function normalizeVoteAverage(v: unknown): number {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function normalizeTMDBMovie(m: any): TMDBMovie {
+  return {
+    id: Number(m?.id ?? 0),
+    title: String(m?.title ?? ''),
+    poster_path: m?.poster_path ?? null,
+    backdrop_path: m?.backdrop_path ?? null,
+    overview: String(m?.overview ?? ''),
+    release_date: String(m?.release_date ?? ''),
+    vote_average: normalizeVoteAverage(m?.vote_average),
+    vote_count: Number.isFinite(Number(m?.vote_count)) ? Number(m.vote_count) : 0,
+    genre_ids: Array.isArray(m?.genre_ids)
+      ? m.genre_ids.map((x: any) => Number(x)).filter((n: number) => Number.isFinite(n))
+      : [],
+    original_language: String(m?.original_language ?? ''),
+  };
+}
+
+function normalizeTMDBMovieDetails(d: any): TMDBMovieDetails {
+  const base = normalizeTMDBMovie(d);
+  return {
+    ...base,
+    runtime: Number.isFinite(Number(d?.runtime)) ? Number(d.runtime) : 0,
+    genres: Array.isArray(d?.genres)
+      ? d.genres
+          .map((g: any) => ({
+            id: Number(g?.id ?? 0),
+            name: String(g?.name ?? ''),
+          }))
+          .filter((g: any) => Number.isFinite(g.id))
+      : [],
+    credits: {
+      cast: Array.isArray(d?.credits?.cast)
+        ? d.credits.cast.map((c: any) => ({
+            id: Number(c?.id ?? 0),
+            name: String(c?.name ?? ''),
+            character: String(c?.character ?? ''),
+            profile_path: c?.profile_path ?? null,
+          }))
+        : [],
+    },
+    videos: {
+      results: Array.isArray(d?.videos?.results)
+        ? d.videos.results.map((v: any) => ({
+            key: String(v?.key ?? ''),
+            site: String(v?.site ?? ''),
+            type: String(v?.type ?? ''),
+            name: String(v?.name ?? ''),
+          }))
+        : [],
+    },
+  };
 }
 
 /** Safe display for TMDB vote_average (may be missing on partial/bad responses). */
