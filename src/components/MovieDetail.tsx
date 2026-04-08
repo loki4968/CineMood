@@ -1,6 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { X, Star, Heart, List, ExternalLink, FileText, Users, MessageCircle, Flame } from 'lucide-react';
-import { TMDBMovieDetails, TMDBMovie, getImageUrl, getYouTubeTrailerUrl, getSimilarMovies } from '../services/tmdb';
+import { TMDBMovieDetails, TMDBMovie, getImageUrl, getYouTubeTrailerUrl, getSimilarMovies, formatVoteAverage } from '../services/tmdb';
 import { OMDBRatings, getOMDBRatings } from '../services/omdb';
 import { useAuth } from '../contexts/AuthContext';
 import WhereToWatch from './WhereToWatch';
@@ -80,7 +80,7 @@ export default function MovieDetail({
                 <div className="flex flex-wrap items-center gap-4 mb-6">
                   <div className="flex items-center gap-2 bg-yellow-600 px-3 py-1 rounded">
                     <Star size={20} fill="currentColor" />
-                    <span className="font-semibold">{movie.vote_average.toFixed(1)}</span>
+                    <span className="font-semibold">{formatVoteAverage(movie.vote_average)}</span>
                   </div>
 
                   {omdbRatings && omdbRatings.imdbRating !== 'N/A' && (

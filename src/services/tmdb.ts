@@ -325,6 +325,12 @@ export async function getMoviesByGenre(genreId: number, page: number = 1): Promi
   }
 }
 
+/** Safe display for TMDB vote_average (may be missing on partial/bad responses). */
+export function formatVoteAverage(vote: number | undefined | null): string {
+  if (vote == null || Number.isNaN(Number(vote))) return '—';
+  return Number(vote).toFixed(1);
+}
+
 export function getImageUrl(path: string | null, size: 'w500' | 'original' = 'w500'): string {
   if (!path) return 'https://via.placeholder.com/500x750?text=No+Image';
   return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;

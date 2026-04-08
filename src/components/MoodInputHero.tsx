@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { getMoodMovieSuggestions } from '../services/gemini';
-import { searchMovies, getImageUrl, type TMDBMovie } from '../services/tmdb';
+import { searchMovies, getImageUrl, formatVoteAverage, type TMDBMovie } from '../services/tmdb';
 import { Loader2, Sparkles } from 'lucide-react';
 
 interface MoodSuggestion {
@@ -123,7 +123,7 @@ export default function MoodInputHero({ onMovieClick }: MoodInputHeroProps) {
                 )}
                 {movie && (
                   <div className="absolute top-2 right-2 bg-yellow-600 px-2 py-0.5 rounded text-xs font-bold text-white">
-                    {movie.vote_average.toFixed(1)}
+                    {formatVoteAverage(movie.vote_average)}
                   </div>
                 )}
               </div>

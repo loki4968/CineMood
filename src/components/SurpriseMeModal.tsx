@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { X, Star, Play } from 'lucide-react';
-import { getMoviesByGenre, getImageUrl, getMovieDetails, getYouTubeTrailerUrl, type TMDBMovieDetails } from '../services/tmdb';
+import { getMoviesByGenre, getImageUrl, getMovieDetails, getYouTubeTrailerUrl, formatVoteAverage, type TMDBMovieDetails } from '../services/tmdb';
 import { GENRES } from '../services/tmdb';
 
 interface SurpriseMeModalProps {
@@ -94,7 +94,7 @@ export default function SurpriseMeModal({ open, onClose, onMovieClick }: Surpris
                 <h2 className="text-2xl font-bold text-white drop-shadow-lg">{movie.title}</h2>
                 <div className="flex items-center gap-2 mt-1">
                   <Star size={18} className="text-yellow-400 fill-yellow-400" />
-                  <span className="text-white font-semibold">{movie.vote_average.toFixed(1)}</span>
+                  <span className="text-white font-semibold">{formatVoteAverage(movie.vote_average)}</span>
                 </div>
               </div>
             </div>
